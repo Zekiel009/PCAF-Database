@@ -1,4 +1,7 @@
 # app.py
+from dotenv import load_dotenv
+load_dotenv()
+
 import streamlit as st
 from extraction.engine import extract_carbon_data
 
@@ -10,10 +13,6 @@ uploaded_file = st.file_uploader("选择PDF文件", type=["pdf"])
 
 if uploaded_file is None:
     st.info("请上传一个ESG报告PDF文件")
-    st.stop()
-
-if uploaded_file.type != "application/pdf":
-    st.warning("请上传PDF格式的文件")
     st.stop()
 
 # --- Extraction ---

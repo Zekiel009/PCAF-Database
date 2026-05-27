@@ -21,14 +21,16 @@ def _get_client():
 
 MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-v4-flash")
 TIMEOUT = 60
+MAX_PROMPT_CHARS = 90000
 
 
-def _build_prompt(candidate_pages: list[tuple[int, str]]) -> str:
-    """Build the extraction prompt from candidate page texts."""
-    pages_text = "\n\n".join(
-        f"--- Page {p} ---\n{t}" for p, t in candidate_pages
-    )
-    return f"""Extract carbon emission data from the following ESG report pages.
+def _build_prompt(candidate_pages: list[tuple[int, str]], max_chars: int = MAX_PROMPT_CHARS) -> str:
+    """Build the extraction prompt from candidate page texts.
+
+    Truncates pages if the prompt would exceed max_chars, keeping the
+    most keyword-dense pages first.
+    """
+    template = """Extract carbon emission data from the following ESG report pages.
 
 Fields:
 - year: reporting year (integer, e.g. 2024)
@@ -52,8 +54,30 @@ Return as JSON array, example:
 [{{"year": 2024, "scope1": 27677000, "scope2_market": 204000, "scope2_location": null, "scope3": null, "carbon_reduction": null, "intensity": 946.8, "intensity_unit": "g CO2/tonne-km", "source_page": 36}}]
 
 PDF page texts:
-{pages_text}
+{pages}
 """
+
+    # Build pages text, truncating if needed
+    pages_text = "\n\n".join(
+        f"--- Page {p} ---\n{t}" for p, t in candidate_pages
+    )
+
+    prompt = template.format(pages=pages_text)
+
+    # If prompt exceeds limit, trim lowest-text-density pages
+    if len(prompt) > max_chars:
+        # Keep pages with most text first (density heuristic)
+        sorted_pages = sorted(candidate_pages, key=lambda pt: len(pt[1]), reverse=True)
+        while len(prompt) > max_chars and len(sorted_pages) > 1:
+            sorted_pages.pop()
+            pages_text = "\n\n".join(
+                f"--- Page {p} ---\n{t}" for p, t in sorted(
+                    sorted_pages, key=lambda pt: pt[0]
+                )
+            )
+            prompt = template.format(pages=pages_text)
+
+    return prompt
 
 
 def extract_from_pages(candidate_pages: list[tuple[int, str]], client=None) -> list[dict]:
