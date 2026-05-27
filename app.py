@@ -24,7 +24,8 @@ with st.spinner("正在分析PDF..."):
 if result["error"] and not result["data"]:
     st.error(result["error"])
     if "API" in result["error"]:
-        st.button("重试", on_click=st.rerun)
+        if st.button("重试"):
+            st.rerun()
     st.stop()
 
 if not result["data"]:
