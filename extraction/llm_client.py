@@ -7,10 +7,17 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-_client = OpenAI(
-    api_key=os.environ["DEEPSEEK_API_KEY"],
-    base_url=os.environ["DEEPSEEK_BASE_URL"],
-)
+_client = None
+
+
+def _get_client():
+    global _client
+    if _client is None:
+        _client = OpenAI(
+            api_key=os.environ["DEEPSEEK_API_KEY"],
+            base_url=os.environ["DEEPSEEK_BASE_URL"],
+        )
+    return _client
 
 MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-v4-flash")
 TIMEOUT = 60
@@ -49,12 +56,20 @@ PDF page texts:
 """
 
 
-def extract_from_pages(candidate_pages: list[tuple[int, str]]) -> list[dict]:
-    """Send candidate page texts to DeepSeek and parse structured result."""
+def extract_from_pages(candidate_pages: list[tuple[int, str]], client=None) -> list[dict]:
+    """Send candidate page texts to DeepSeek and parse structured result.
+
+    Args:
+        candidate_pages: List of (page_number, text) tuples
+        client: Optional OpenAI client for testing. Uses default DeepSeek client if None.
+    """
+    if client is None:
+        client = _get_client()
+
     prompt = _build_prompt(candidate_pages)
 
     try:
-        response = _client.chat.completions.create(
+        response = client.chat.completions.create(
             model=MODEL,
             messages=[
                 {
