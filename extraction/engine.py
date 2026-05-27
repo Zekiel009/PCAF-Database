@@ -54,6 +54,10 @@ def extract_carbon_data(pdf_bytes: bytes) -> dict:
 
     # Step 4: Render source pages
     source_pages = list({d.get("source_page") for d in data if d.get("source_page")})
-    page_images = render_pages(pdf_bytes, source_pages)
+    try:
+        page_images = render_pages(pdf_bytes, source_pages)
+    except Exception:
+        page_images = {}
 
-    return {"data": data, "page_images": page_images, "error": None}
+    error_msg = None if page_images else "页面渲染失败，数据提取结果正常"
+    return {"data": data, "page_images": page_images, "error": error_msg}
